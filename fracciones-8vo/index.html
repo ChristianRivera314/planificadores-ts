@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Qué es una fracción? · Pizza y metro</title>
+<meta name="claude:search" content="Simulación interactiva de fracciones con dos pestañas: una pizza dividida en partes iguales y una barra tipo metro. La persona elige en cuántas partes se divide el entero y cuántas se toman, y ve la fracción numerador sobre denominador. Aspecto limpio y colorido, en español.">
+<style>
+:root{--ink:#1f2937;--mut:#6b7280;--bg:#f8fafc;--card:#fff;--blue:#2563eb;--red:#dc2626;--line:#e5e7eb;--tan:#fde68a}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:14px}
+.wrap{max-width:860px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 12px;font-size:15px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{flex:1;padding:12px;border:2px solid var(--line);background:#fff;border-radius:12px;font-size:17px;font-weight:700;cursor:pointer;color:var(--ink)}
+.tab[aria-selected=true]{border-color:var(--blue);background:#eff6ff;color:var(--blue)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.ctrl{margin-bottom:14px}
+.ctrl label{display:block;font-weight:700;margin-bottom:6px}
+.row{display:flex;align-items:center;gap:10px}
+.btn{width:46px;height:46px;border-radius:12px;border:2px solid var(--blue);background:#fff;color:var(--blue);font-size:26px;font-weight:700;cursor:pointer;line-height:1}
+.btn:active{background:#eff6ff}
+.val{min-width:48px;text-align:center;font-size:30px;font-weight:800}
+input[type=range]{flex:1;accent-color:var(--blue);height:30px}
+.frac{display:inline-flex;flex-direction:column;align-items:center;font-weight:800;font-size:54px;line-height:1.05;margin:0 8px}
+.frac .n{color:var(--red);padding:0 14px}
+.frac .bar{height:5px;background:var(--ink);width:100%;border-radius:3px;margin:4px 0}
+.frac .d{color:var(--blue);padding:0 14px}
+.result{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#f1f5f9;border-radius:14px;padding:12px}
+.txt{font-size:16px;line-height:1.5}
+.txt b.r{color:var(--red)} .txt b.b{color:var(--blue)}
+.tip{font-size:14px;color:var(--mut);margin-top:10px}
+svg{width:100%;height:auto;display:block}
+.slice{cursor:pointer;transition:fill .15s}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{padding:8px 12px;border:1px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;font-size:15px}
+.chip:hover{background:#eff6ff}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>¿Qué es una fracción?</h1>
+  <p class="sub">Una fracción dice cuántas partes iguales tomas de un entero.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t-pizza" aria-selected="true">🍕 Pizza</button>
+    <button class="tab" role="tab" id="t-metro" aria-selected="false">📏 Metro</button>
+  </div>
+  <div class="card grid">
+    <div id="viz"></div>
+    <div>
+      <div class="ctrl">
+        <label for="dr">¿En cuántas partes iguales se divide? <span style="color:var(--blue)">(denominador)</span></label>
+        <div class="row">
+          <button class="btn" id="dm" aria-label="Menos partes">−</button>
+          <div class="val" id="dv" style="color:var(--blue)">8</div>
+          <button class="btn" id="dp" aria-label="Más partes">+</button>
+          <input type="range" id="dr" min="1" max="12" value="8">
+        </div>
+      </div>
+      <div class="ctrl">
+        <label for="nr">¿Cuántas partes tomas? <span style="color:var(--red)">(numerador)</span></label>
+        <div class="row">
+          <button class="btn" id="nm" aria-label="Menos partes tomadas">−</button>
+          <div class="val" id="nv" style="color:var(--red)">3</div>
+          <button class="btn" id="np" aria-label="Más partes tomadas">+</button>
+          <input type="range" id="nr" min="0" max="8" value="3">
+        </div>
+      </div>
+      <div class="result">
+        <div class="frac"><span class="n" id="fn">3</span><span class="bar"></span><span class="d" id="fd">8</span></div>
+        <div class="txt" id="txt"></div>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+  <p class="tip" id="tip"></p>
+</div>
+<script>
+(function(){
+  var S={d:8,n:3,mode:'pizza'};
+  var $=function(i){return document.getElementById(i)};
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+  function setD(v){S.d=Math.max(1,Math.min(12,v));if(S.n>S.d)S.n=S.d;render()}
+  function setN(v){S.n=Math.max(0,Math.min(S.d,v));render()}
+  function pizza(svg){
+    var cx=150,cy=150,r=130,d=S.d;
+    el('circle',{cx:cx,cy:cy,r:r+8,fill:'#d97706'},svg);
+    el('circle',{cx:cx,cy:cy,r:r,fill:'#fde68a'},svg);
+    for(var i=0;i<d;i++){
+      var a0=-Math.PI/2+i*2*Math.PI/d,a1=-Math.PI/2+(i+1)*2*Math.PI/d;
+      var x0=cx+r*Math.cos(a0),y0=cy+r*Math.sin(a0),x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1);
+      var path=d===1?'M'+cx+','+(cy-r)+' A'+r+','+r+' 0 1 1 '+(cx-.01)+','+(cy-r)+' Z':
+        'M'+cx+','+cy+' L'+x0+','+y0+' A'+r+','+r+' 0 '+(a1-a0>Math.PI?1:0)+' 1 '+x1+','+y1+' Z';
+      var on=i<S.n;
+      var p=el('path',{d:path,fill:on?'#ef4444':'#fde68a',stroke:'#fff','stroke-width':3,class:'slice'},svg);
+      (function(k){p.addEventListener('click',function(){setN(S.n===k+1?k:k+1)})})(i);
+      if(on){ // pepperoni
+        var am=(a0+a1)/2,pr=d===1?0:r*.6;
+        el('circle',{cx:cx+pr*Math.cos(am),cy:cy+pr*Math.sin(am),r:Math.max(5,Math.min(14,70/d)),fill:'#991b1b',style:'pointer-events:none'},svg);
+      } else {
+        var am2=(a0+a1)/2,pr2=d===1?0:r*.6;
+        el('circle',{cx:cx+pr2*Math.cos(am2),cy:cy+pr2*Math.sin(am2),r:Math.max(4,Math.min(10,50/d)),fill:'#f59e0b',style:'pointer-events:none'},svg);
+      }
+    }
+  }
+  function metro(svg){
+    var x0=20,w=560,y=70,h=60,d=S.d,sw=w/d;
+    el('rect',{x:x0-4,y:y-4,width:w+8,height:h+8,rx:8,fill:'#fbbf24'},svg);
+    for(var i=0;i<d;i++){
+      var on=i<S.n;
+      var r=el('rect',{x:x0+i*sw,y:y,width:sw,height:h,fill:on?'#ef4444':'#fef3c7',stroke:'#92400e','stroke-width':2,class:'slice'},svg);
+      (function(k){r.addEventListener('click',function(){setN(S.n===k+1?k:k+1)})})(i);
+    }
+    for(var j=0;j<=d;j++){
+      var x=x0+j*sw;
+      el('line',{x1:x,x2:x,y1:y+h,y2:y+h+12,stroke:'#92400e','stroke-width':2},svg);
+      if(d<=12){var t=el('text',{x:x,y:y+h+32,'text-anchor':'middle','font-size':d>8?13:16,fill:'#374151'},svg);t.textContent=j===0?'0':(j===d?'1':j+'/'+d);}
+    }
+    var l=el('text',{x:x0+w/2,y:40,'text-anchor':'middle','font-size':20,'font-weight':700,fill:'#92400e'},svg);l.textContent='1 metro completo = 1 entero';
+    el('path',{d:'M'+x0+',52 H'+(x0+w),stroke:'#92400e','stroke-width':2,fill:'none'},svg);
+  }
+  function render(){
+    var d=S.d,n=S.n;
+    $('dv').textContent=d;$('nv').textContent=n;$('dr').value=d;
+    var nr=$('nr');nr.max=d;nr.value=n;
+    $('fn').textContent=n;$('fd').textContent=d;
+    var ent=S.mode==='pizza'?'pizza':'metro';
+    var tot=ent==='pizza'?'la pizza':'el metro';
+    var t='Dividimos '+tot+' en <b class="b">'+d+'</b> '+(d===1?'parte igual':'partes iguales')+'.<br>Tomamos <b class="r">'+n+'</b> de las <b class="b">'+d+'</b>.<br>Se lee: <b>'+nombre(n,d)+'</b>.';
+    if(n===d)t+='<br>✅ Tomaste todo: es <b>1 entero</b>.';
+    else if(n===0)t+='<br>No tomaste ninguna parte.';
+    $('txt').innerHTML=t;
+    var svg=$('svg');
+    if(svg)svg.parentNode.removeChild(svg);
+    var s=document.createElementNS(NS,'svg');s.id='svg';
+    if(S.mode==='pizza'){s.setAttribute('viewBox','0 0 300 300');pizza(s)}else{s.setAttribute('viewBox','0 0 600 200');metro(s)}
+    $('viz').appendChild(s);
+    $('tip').textContent=S.mode==='pizza'?'Toca una porción para tomarla o devolverla.':'Toca un tramo del metro para tomarlo o devolverlo.';
+    $('t-pizza').setAttribute('aria-selected',S.mode==='pizza');
+    $('t-metro').setAttribute('aria-selected',S.mode==='metro');
+  }
+  var NUM=['cero','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'];
+  var DEN={1:['entero','enteros'],2:['medio','medios'],3:['tercio','tercios'],4:['cuarto','cuartos'],5:['quinto','quintos'],6:['sexto','sextos'],7:['séptimo','séptimos'],8:['octavo','octavos'],9:['noveno','novenos'],10:['décimo','décimos'],11:['onceavo','onceavos'],12:['doceavo','doceavos']};
+  function nombre(n,d){
+    if(n===0)return 'cero '+DEN[d][1];
+    var u=n===1?(d===1?'un':'un'):NUM[n];
+    return u+' '+(n===1?DEN[d][0]:DEN[d][1]);
+  }
+  $('dm').onclick=function(){setD(S.d-1)};$('dp').onclick=function(){setD(S.d+1)};
+  $('nm').onclick=function(){setN(S.n-1)};$('np').onclick=function(){setN(S.n+1)};
+  $('dr').oninput=function(){setD(+this.value)};$('nr').oninput=function(){setN(+this.value)};
+  $('t-pizza').onclick=function(){S.mode='pizza';render()};
+  $('t-metro').onclick=function(){S.mode='metro';render()};
+  [[1,2],[1,4],[3,4],[2,3],[5,8]].forEach(function(p){
+    var b=document.createElement('button');b.className='chip';b.textContent=p[0]+'/'+p[1];
+    b.onclick=function(){S.d=p[1];S.n=p[0];render()};$('chips').appendChild(b);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
